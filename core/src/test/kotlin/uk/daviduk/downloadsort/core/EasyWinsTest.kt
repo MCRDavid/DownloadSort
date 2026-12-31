@@ -116,7 +116,7 @@ class EasyWinsTest {
 
     @Test fun noticesAFileThatChangedMeanwhile() {
         val file = make("a", "abc")
-        // Half a second past the minute: a clock that drops the thousandths would call this file changed.
+        // Not on a whole second: two clocks that round differently would call this file changed.
         java.nio.file.Files.setLastModifiedTime(file.toPath(), java.nio.file.attribute.FileTime.fromMillis(1_700_000_000_567))
         val seen = Look.list(temp.root).single { it.path == file.path }
         assertEquals(1_700_000_000_567, seen.modified)

@@ -50,7 +50,7 @@ object Look {
 
     /**
      * True when the file still has the size and time that [list] gave it. Always asked in the same way as
-     * [list], because lastModified on Android's File leaves out the thousandths of a second.
+     * [list], because on Android that gives whole seconds, while lastModified on File has the thousandths too.
      */
     fun unchanged(path: String, bytes: Long, modified: Long): Boolean = try {
         val a = Files.readAttributes(File(path).toPath(), BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)

@@ -19,7 +19,11 @@ Newest first. Read this, [docs/PLAN.md](docs/PLAN.md) and [docs/DESIGN.md](docs/
 - Written: the rules, the scan with its background service, the home screen, a list for each easy win, and all files with search.
 - The tests found that "Photocopy.pdf" was taken for a copy of "Photo". Fixed.
 - The emulator found that no exact copies were ever shown: the check that a file had not changed while it was read compared
-  two clocks that disagree. File times are now read in one way only, and the source check guards it.
+  two clocks that disagree. File times are now read in one way only, and the source check guards it. The emulator's own
+  record confirms it: File said 1798297712684, the listing said 1798297712000.
+- All emulator tests pass with the fix. 10,000 files on the emulator: 5.8 seconds for the rest of a stopped first scan,
+  0.7 for a scan with nothing new, 43 ms to open the whole list. A phone may differ.
+- The maintainer turned off the default CodeQL setup, made `main` the default branch and added the signing key.
 - Foundations: all emulator tests pass, and CodeQL read 8 of our 8 Kotlin files.
 - PhotoSort pull request 10: its screen test failed by tapping a moving list, not because of the Updater. Took over the
   same fix that its pull requests 6 to 8 have.
