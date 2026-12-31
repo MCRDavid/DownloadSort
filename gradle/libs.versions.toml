@@ -1,7 +1,7 @@
 [versions]
 agp = "9.5.3"
 # Not 2.5 yet: CodeQL's support page lists Kotlin 1.8.0 to 2.4.2x, and it skips what it cannot read.
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 composeBom = "2026.12.00"
 activityCompose = "1.13.1"
 coreKtx = "1.20.0"
