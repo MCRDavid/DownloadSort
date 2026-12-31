@@ -32,6 +32,14 @@ These are especially in scope:
 
 Problems in Android, One UI or the models belong with those projects.
 
+## Known and accepted
+
+**The lock is not tied to an encryption key** (CodeQL: "Insecure local authentication"). The lock is for someone who
+picks up the unlocked phone. Getting round it needs a rooted phone or a tampered copy of the app, and either could read
+the Downloads folder directly, because Android does not keep that folder private. A key would protect only the app's own
+list, and scans could then not save anything while the app is locked. The maintainer accepted this on 31 December 2026.
+Look at it again before the app keeps summaries of what is inside files.
+
 ## Supported versions
 
 Only the latest release is supported.
