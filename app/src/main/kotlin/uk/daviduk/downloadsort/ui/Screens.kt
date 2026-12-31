@@ -81,9 +81,10 @@ private fun SettingsScreen(app: DownloadSortApp, onBack: () -> Unit) = Page("Set
         Panel {
             Text("Last problem", style = MaterialTheme.typography.titleMedium)
             if (text.isEmpty()) Quiet("None noted.") else {
-                Quiet(text)
+                // The button comes first: a report can be longer than the screen.
                 Quiet("DownloadSort leaves out file names. Please check before you share it.")
                 CopyButton("Copy problem", text)
+                Quiet(text)
             }
         }
         Panel {
