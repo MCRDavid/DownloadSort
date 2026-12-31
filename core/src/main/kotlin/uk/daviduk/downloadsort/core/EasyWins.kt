@@ -59,7 +59,7 @@ object EasyWins {
                 if (quiet >= DAY) out += Found(f.id, Win.EMPTY, "0 bytes")
             }
             // Told by the name alone. This app never opens an installer or asks which apps are on the phone.
-            if (Kind.of(f.name) == Kind.INSTALLER && f.bytes > 0 && quiet >= DAY) out += Found(f.id, Win.INSTALLER, "Not needed once the app is installed")
+            if (Kind.isInstaller(f.name) && f.bytes > 0 && quiet >= DAY) out += Found(f.id, Win.INSTALLER, "Not needed once the app is installed")
             f.unpackedIn?.let { out += Found(f.id, Win.UNPACKED, "Everything in it is already in ${shown(it)}") }
             if (f.bytes >= LARGE_BYTES) out += Found(f.id, Win.LARGE, Sizes.words(f.bytes))
             if (f.folder == root && quiet >= OLD_MS) out += Found(f.id, Win.OLD, "Not changed since ${month(f.modified, zone)}")
