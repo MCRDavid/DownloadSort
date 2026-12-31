@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.Environment
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
+import java.nio.file.Files
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.zip.ZipEntry
@@ -43,5 +44,5 @@ object TestFiles {
     }
 
     /** Everything about every file that a scan must not change. */
-    fun state(): Map<String, String> = root.walkTopDown().filter { it.isFile }.associate { it.path to "${it.length()} ${it.lastModified()}" }
+    fun state(): Map<String, String> = root.walkTopDown().filter { it.isFile }.associate { it.path to "${it.length()} ${Files.getLastModifiedTime(it.toPath())}" }
 }

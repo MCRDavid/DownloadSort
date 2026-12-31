@@ -4,6 +4,7 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.io.File
+import java.nio.file.Files
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -41,6 +42,9 @@ class ScanTest {
         TestFiles.make("broken.apk", "not an app"); TestFiles.make("broken.zip", "not a zip"); TestFiles.zip("escape.zip", "../../../evil.txt" to "x")
         TestFiles.make("odd \u202Etxt.exe \uD83D\uDE00 'quote' %s.pdf"); TestFiles.make("x".repeat(200) + ".pdf")
         val before = TestFiles.state()
+        // Android's two ways to ask for a file's time do not agree, which once hid every exact copy.
+        val letter = File(TestFiles.root, "Letter.txt")
+        Log.i("DownloadSortTest", "one file's time: File says ${letter.lastModified()}, the listing says ${Files.getLastModifiedTime(letter.toPath()).toMillis()}")
 
         val result = scan()
         assertEquals(before.size, result.files); assertEquals(0, result.unreadable)

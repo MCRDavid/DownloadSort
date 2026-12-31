@@ -18,6 +18,8 @@ Newest first. Read this, [docs/PLAN.md](docs/PLAN.md) and [docs/DESIGN.md](docs/
 - The maintainer said yes to one branch and one pull request per topic. Merging still needs their yes.
 - Written: the rules, the scan with its background service, the home screen, a list for each easy win, and all files with search.
 - The tests found that "Photocopy.pdf" was taken for a copy of "Photo". Fixed.
+- The emulator found that no exact copies were ever shown: the check that a file had not changed while it was read compared
+  two clocks that disagree. File times are now read in one way only, and the source check guards it.
 - Foundations: all emulator tests pass, and CodeQL read 8 of our 8 Kotlin files.
 - PhotoSort pull request 10: its screen test failed by tapping a moving list, not because of the Updater. Took over the
   same fix that its pull requests 6 to 8 have.

@@ -48,6 +48,15 @@ object Look {
         return out
     }
 
+    /**
+     * True when the file still has the size and time that [list] gave it. Always asked in the same way as
+     * [list], because lastModified on Android's File leaves out the thousandths of a second.
+     */
+    fun unchanged(path: String, bytes: Long, modified: Long): Boolean = try {
+        val a = Files.readAttributes(File(path).toPath(), BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
+        a.size() == bytes && a.lastModifiedTime().toMillis() == modified
+    } catch (_: IOException) { false }
+
     /** SHA-256 of the whole file. [onRead] hears of each piece. */
     fun sha(file: File, stopped: () -> Boolean = { false }, onRead: (Int) -> Unit = {}): String {
         val digest = MessageDigest.getInstance("SHA-256")

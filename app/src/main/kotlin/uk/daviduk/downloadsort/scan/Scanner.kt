@@ -95,8 +95,7 @@ class Scanner(private val db: Db, private val apps: PackageManager, private val 
                         val sha = Look.sha(File(f.path), stopped) { n -> done += n; tell(size) }
                         read++
                         // Written to while it was being read, so this answer may be wrong.
-                        val file = File(f.path)
-                        if (file.length() == size && file.lastModified() == f.modified) waiting[f.id] = sha
+                        if (Look.unchanged(f.path, size, f.modified)) waiting[f.id] = sha
                     } catch (_: IOException) { unreadable++ }
                     done = goal
                     tell(size)

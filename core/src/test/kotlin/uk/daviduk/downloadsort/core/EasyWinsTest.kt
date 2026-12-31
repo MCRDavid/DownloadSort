@@ -114,6 +114,17 @@ class EasyWinsTest {
         return Look.unpackedIn(z, ZipList.read(z), sizes::get)?.removePrefix(temp.root.path)
     }
 
+    @Test fun noticesAFileThatChangedMeanwhile() {
+        val file = make("a", "abc")
+        // Half a second past the minute: a clock that drops the thousandths would call this file changed.
+        java.nio.file.Files.setLastModifiedTime(file.toPath(), java.nio.file.attribute.FileTime.fromMillis(1_700_000_000_567))
+        val seen = Look.list(temp.root).single { it.path == file.path }
+        assertEquals(1_700_000_000_567, seen.modified)
+        assertTrue(Look.unchanged(seen.path, seen.bytes, seen.modified))
+        assertFalse(Look.unchanged(seen.path, seen.bytes, 1_700_000_000_000)); assertFalse(Look.unchanged(seen.path, 4, seen.modified))
+        file.delete(); assertFalse(Look.unchanged(seen.path, seen.bytes, seen.modified))
+    }
+
     @Test fun findsUnpackedZips() {
         val z = zip("Trip.zip", "map.txt" to "north", "days/" to "", "days/one.txt" to "walk", "__MACOSX/._map.txt" to "junk")
         assertNull(where(z))
