@@ -6,7 +6,6 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import uk.daviduk.downloadsort.core.Facts
 import uk.daviduk.downloadsort.core.Found
-import uk.daviduk.downloadsort.core.Installer
 import uk.daviduk.downloadsort.core.Seen
 import uk.daviduk.downloadsort.core.Win
 
@@ -18,7 +17,7 @@ data class Item(val id: Long, val path: String, val bytes: Long, val modified: L
 
 class WinCount(val win: Win, val files: Int, val bytes: Long)
 
-/** What is kept about a file between scans. [looked] is false until an installer or zip has been opened. */
+/** What is kept about a file between scans. [looked] is false until a zip's list of contents has been read. */
 class Known(val facts: Facts, val looked: Boolean, val zipSeal: String?)
 
 /**
@@ -39,7 +38,6 @@ class Db(context: Context, name: String? = "downloadsort.db") : SQLiteOpenHelper
             """CREATE TABLE file(
                 id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE, bytes INTEGER NOT NULL, modified INTEGER NOT NULL,
                 sha TEXT, looked INTEGER NOT NULL DEFAULT 0,
-                app TEXT, app_code INTEGER, app_version TEXT,
                 unpacked_in TEXT, zip_seal TEXT)""",
             """CREATE TABLE win(
                 file_id INTEGER NOT NULL REFERENCES file(id) ON DELETE CASCADE,
@@ -60,9 +58,8 @@ class Db(context: Context, name: String? = "downloadsort.db") : SQLiteOpenHelper
     private fun <T> rows(sql: String, vararg args: String, read: (Cursor) -> T): List<T> =
         readableDatabase.rawQuery(sql, args).use { c -> buildList(c.count) { while (c.moveToNext()) add(read(c)) } }
 
-    fun known(): List<Known> = rows("SELECT id, path, bytes, modified, sha, looked, app, app_code, app_version, unpacked_in, zip_seal FROM file") { c ->
-        val installer = if (c.isNull(6)) null else Installer(c.getString(6), c.getLong(7), c.getString(8))
-        Known(Facts(c.getLong(0), c.getString(1), c.getLong(2), c.getLong(3), c.getString(4), installer, c.getString(9)), c.getInt(5) != 0, c.getString(10))
+    fun known(): List<Known> = rows("SELECT id, path, bytes, modified, sha, looked, unpacked_in, zip_seal FROM file") { c ->
+        Known(Facts(c.getLong(0), c.getString(1), c.getLong(2), c.getLong(3), c.getString(4), c.getString(6)), c.getInt(5) != 0, c.getString(7))
     }
 
     /** Makes the list match the folder: [fresh] files are new or have changed, and [gone] ones are no longer there. */
@@ -72,7 +69,7 @@ class Db(context: Context, name: String? = "downloadsort.db") : SQLiteOpenHelper
             save { db ->
                 for (f in files) db.execSQL(
                     """INSERT INTO file(path, bytes, modified) VALUES(?,?,?) ON CONFLICT(path) DO UPDATE SET bytes=excluded.bytes, modified=excluded.modified,
-                        sha=NULL, looked=0, app=NULL, app_code=NULL, app_version=NULL, unpacked_in=NULL, zip_seal=NULL""",
+                        sha=NULL, looked=0, unpacked_in=NULL, zip_seal=NULL""",
                     arrayOf<Any>(f.path, f.bytes, f.modified),
                 )
             }
@@ -80,9 +77,6 @@ class Db(context: Context, name: String? = "downloadsort.db") : SQLiteOpenHelper
     }
 
     fun setSha(shas: Map<Long, String>) = save { db -> shas.forEach { (id, sha) -> db.execSQL("UPDATE file SET sha=? WHERE id=?", arrayOf<Any>(sha, id)) } }
-
-    fun setInstaller(id: Long, i: Installer?) =
-        writableDatabase.execSQL("UPDATE file SET looked=1, app=?, app_code=?, app_version=? WHERE id=?", arrayOf<Any?>(i?.packageName, i?.code, i?.version, id))
 
     fun setZip(id: Long, unpackedIn: String?, seal: String?) =
         writableDatabase.execSQL("UPDATE file SET looked=1, unpacked_in=?, zip_seal=? WHERE id=?", arrayOf<Any?>(unpackedIn, seal, id))

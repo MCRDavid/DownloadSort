@@ -28,7 +28,7 @@ class ScanTest {
     @After fun end() { db.close(); app.deleteDatabase("scan-test.db"); TestFiles.reset() }
 
     private fun scan(stopped: () -> Boolean = { false }, progress: (ScanProgress) -> Unit = {}) =
-        Scanner(db, app.packageManager, TestFiles.root).scan(stopped, progress = progress)
+        Scanner(db, TestFiles.root).scan(stopped, progress = progress)
     private fun names(win: Win) = db.items(win).map { it.name }.toSet()
 
     @Test fun findsEveryKindOfEasyWin() {
@@ -36,8 +36,8 @@ class ScanTest {
         TestFiles.make("film.mp4.crdownload"); TestFiles.make("nothing.txt", ""); TestFiles.make("ancient.txt", daysOld = 900)
         TestFiles.zip("Trip.zip", "map.txt" to "north", "days/one.txt" to "walk"); TestFiles.make("Trip/map.txt", "north"); TestFiles.make("Trip/days/one.txt", "walk")
         TestFiles.zip("Closed.zip", "x.txt" to "not unpacked")
-        // This app's own installer is a sample of one for an app that is on the phone.
-        File(app.applicationInfo.sourceDir).copyTo(File(TestFiles.root, "DownloadSort.apk"))
+        // A real installer, only ever told by its name.
+        File(app.applicationInfo.sourceDir).copyTo(File(TestFiles.root, "DownloadSort.apk")).setLastModified(System.currentTimeMillis() - 5 * TestFiles.DAY)
         // Damaged or dangerous files must never stop a scan.
         TestFiles.make("broken.apk", "not an app"); TestFiles.make("broken.zip", "not a zip"); TestFiles.zip("escape.zip", "../../../evil.txt" to "x")
         TestFiles.make("odd \u202Etxt.exe \uD83D\uDE00 'quote' %s.pdf"); TestFiles.make("x".repeat(200) + ".pdf")
@@ -49,7 +49,7 @@ class ScanTest {
         val result = scan()
         assertEquals(before.size, result.files); assertEquals(0, result.unreadable)
         assertEquals(setOf("Letter (1).txt"), names(Win.COPY))
-        assertEquals(setOf("DownloadSort.apk"), names(Win.INSTALLED))
+        assertEquals(setOf("DownloadSort.apk", "broken.apk"), names(Win.INSTALLER))
         assertEquals(setOf("Trip.zip"), names(Win.UNPACKED))
         assertEquals(setOf("film.mp4.crdownload"), names(Win.UNFINISHED))
         assertEquals(setOf("nothing.txt"), names(Win.EMPTY))

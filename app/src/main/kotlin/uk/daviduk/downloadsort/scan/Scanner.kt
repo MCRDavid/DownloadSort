@@ -1,12 +1,9 @@
 package uk.daviduk.downloadsort.scan
 
-import android.content.pm.PackageManager
 import java.io.File
 import java.io.IOException
 import java.time.ZoneId
 import uk.daviduk.downloadsort.core.EasyWins
-import uk.daviduk.downloadsort.core.Installer
-import uk.daviduk.downloadsort.core.InstalledApp
 import uk.daviduk.downloadsort.core.Kind
 import uk.daviduk.downloadsort.core.Look
 import uk.daviduk.downloadsort.core.Pace
@@ -35,7 +32,7 @@ class ScanResult(val files: Int, val read: Int, val unreadable: Int, val ms: Lon
  * Lists the files and finds the easy wins. Only ever reads: nothing is moved, changed or deleted.
  * What it learns is saved as it goes, so a scan that was stopped carries on where it was.
  */
-class Scanner(private val db: Db, private val apps: PackageManager, private val root: File) {
+class Scanner(private val db: Db, private val root: File) {
     /**
      * [rest] waits when the phone is warm, and says so through the function it is given. [ready] hears when
      * the first answers can be shown, which is long before the scan is over.
@@ -107,20 +104,17 @@ class Scanner(private val db: Db, private val apps: PackageManager, private val 
         val files = db.known()
         val sizes = files.associate { it.facts.path to it.facts.bytes }
         val changed = files.associate { it.facts.path to it.facts.modified }
-        val inside = files.filter { k -> Kind.ending(k.facts.name).let { it == "zip" || it == "apk" && !k.looked } }
+        val inside = files.filter { k -> Kind.ending(k.facts.name) == "zip" }
         pace.start()
         inside.forEachIndexed { n, k ->
             check()
             val file = File(k.facts.path)
-            if (Kind.ending(k.facts.name) == "apk") db.setInstaller(k.facts.id, installer(file))
-            else {
-                val items = try { ZipList.read(file) } catch (_: IOException) { null }
-                // Checking the contents means reading them, so an answer is kept until one of the files beside the zip changes.
-                val seal = items?.let { seal(file, it, sizes, changed) }
-                if (k.facts.bytes >= BIG) show(last.copy(note = "Comparing a large zip, ${Sizes.words(k.facts.bytes)}, with the files beside it."))
-                if (!k.looked || seal != k.zipSeal) db.setZip(k.facts.id, items?.let { Look.unpackedIn(file, it, sizes::get, stopped) }, seal)
-            }
-            show(ScanProgress("Looking at installers and zips", (n + 1f) / inside.size, "%,d of %,d".format(n + 1, inside.size), pace.left(n + 1f, inside.size.toFloat())))
+            val items = try { ZipList.read(file) } catch (_: IOException) { null }
+            // Checking the contents means reading them, so an answer is kept until one of the files beside the zip changes.
+            val seal = items?.let { seal(file, it, sizes, changed) }
+            if (k.facts.bytes >= BIG) show(last.copy(note = "Comparing a large zip, ${Sizes.words(k.facts.bytes)}, with the files beside it."))
+            if (!k.looked || seal != k.zipSeal) db.setZip(k.facts.id, items?.let { Look.unpackedIn(file, it, sizes::get, stopped) }, seal)
+            show(ScanProgress("Looking at zips", (n + 1f) / inside.size, "%,d of %,d".format(n + 1, inside.size), pace.left(n + 1f, inside.size.toFloat())))
         }
 
         check()
@@ -130,7 +124,7 @@ class Scanner(private val db: Db, private val apps: PackageManager, private val 
     }
 
     private fun saveWins(now: Long) =
-        db.setWins(EasyWins.find(db.known().map { it.facts }, root.path, now, ZoneId.systemDefault(), ::installed))
+        db.setWins(EasyWins.find(db.known().map { it.facts }, root.path, now, ZoneId.systemDefault()))
 
     /** Changes when any file that could have come from this zip does. Null when none is there. */
     private fun seal(zip: File, items: List<ZipItem>, sizes: Map<String, Long>, changed: Map<String, Long>): String? {
@@ -138,17 +132,6 @@ class Scanner(private val db: Db, private val apps: PackageManager, private val 
         val near = bases.flatMap { b -> items.map { "$b/${it.name}" } }.filter { it in sizes }
         return if (near.isEmpty()) null else near.fold(1125899906842597L) { h, p -> h * 31 + (p.hashCode().toLong() xor (sizes.getValue(p) * 1_000_003) xor changed.getValue(p)) }.toString()
     }
-
-    /** What an APK says about itself. Android's own reader is used, and a damaged file simply says nothing. */
-    private fun installer(file: File): Installer? = try {
-        apps.getPackageArchiveInfo(file.path, PackageManager.PackageInfoFlags.of(0))?.let { Installer(it.packageName, it.longVersionCode, it.versionName.orEmpty().take(60)) }
-    } catch (_: Exception) { null } catch (_: OutOfMemoryError) { null } catch (_: StackOverflowError) { null }
-
-    /** The installed app's own name is used, never the one in the file. */
-    private fun installed(packageName: String): InstalledApp? = try {
-        val info = apps.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0))
-        InstalledApp(info.applicationInfo?.loadLabel(apps)?.toString() ?: packageName, info.longVersionCode, info.versionName.orEmpty().take(60))
-    } catch (_: PackageManager.NameNotFoundException) { null }
 
     private companion object {
         const val COST = 200_000L

@@ -20,6 +20,10 @@ Newest first. Read this, [docs/PLAN.md](docs/PLAN.md) and [docs/DESIGN.md](docs/
   note of its commit, so it was not tampered with.
 - The pull request 1 build, same name and key, installed. PhotoSort has more permissions and installs, but cannot see other apps.
 - So this build can no longer see other apps, and nothing else changed, to test that one difference. The cause is not known yet.
+- That build, `df6aee0`, was blocked too, at once. The file on the phone had the published SHA-256.
+- Comparing the finished apps: only the blocked ones open installers (`getPackageArchiveInfo`) and look up installed apps.
+  The last build could no longer see other apps but still held that code. It is now gone, and installers are told by name.
+- The maintainer does not want to appeal to Google.
 
 ### 31 December 2026, scan and easy wins
 - The maintainer said yes to one branch and one pull request per topic. Merging still needs their yes.

@@ -24,12 +24,12 @@ class EasyWinsTest {
     private val now = 1_800_000_000_000L
     private val root = "/d"
     private var ids = 0L
-    private fun f(path: String, bytes: Long = 5, age: Long = 30, sha: String? = null, installer: Installer? = null, unpacked: String? = null) =
-        Facts(++ids, "$root/$path", bytes, now - age * day, sha, installer, unpacked)
+    private fun f(path: String, bytes: Long = 5, age: Long = 30, sha: String? = null, unpacked: String? = null) =
+        Facts(++ids, "$root/$path", bytes, now - age * day, sha, unpacked)
 
-    private fun wins(vararg files: Facts, installed: Map<String, InstalledApp> = emptyMap()): Map<String, List<Win>> {
+    private fun wins(vararg files: Facts): Map<String, List<Win>> {
         val names = files.associate { it.id to it.path.removePrefix("$root/") }
-        return EasyWins.find(files.toList(), root, now, ZoneId.of("UTC"), installed::get).groupBy({ names.getValue(it.fileId) }, { it.win })
+        return EasyWins.find(files.toList(), root, now, ZoneId.of("UTC")).groupBy({ names.getValue(it.fileId) }, { it.win })
     }
 
     @Test fun kindsComeFromTheName() {
@@ -60,20 +60,16 @@ class EasyWinsTest {
         val random = Random(1)
         repeat(300) {
             val files = List(random.nextInt(2, 9)) { n -> f(listOf("", "A/", "B/").random(random) + "x$n" + listOf("", " (1)").random(random) + ".pdf", age = random.nextLong(1, 90), sha = "abc"[random.nextInt(3)].toString()) }
-            val copies = EasyWins.find(files, root, now, ZoneId.of("UTC")) { null }.filter { it.win == Win.COPY }.map { it.fileId }.toSet()
+            val copies = EasyWins.find(files, root, now, ZoneId.of("UTC")).filter { it.win == Win.COPY }.map { it.fileId }.toSet()
             for ((_, same) in files.groupBy { it.sha }) assertTrue(same.any { it.id !in copies })
         }
     }
 
-    @Test fun installersAreComparedWithTheAppOnThePhone() {
-        fun apk(name: String, code: Long, version: String) = f(name, installer = Installer("x.y", code, version))
-        val found = wins(
-            apk("same.apk", 5, "1.5"), apk("older.apk", 4, "1.4"), apk("newer.apk", 6, "1.6"),
-            // Test builds share one version number and differ only in the name.
-            apk("other-build.apk", 5, "1.5-pr-2.abcdef0"), f("unknown.apk", installer = Installer("not.here", 1, "1")),
-            installed = mapOf("x.y" to InstalledApp("Example", 5, "1.5")),
-        )
-        assertEquals(setOf("same.apk", "older.apk"), found.keys)
+    @Test fun installersAreToldByNameAndOnlyWorthALook() {
+        val found = wins(f("Some app.apk"), f("Folder/bundle.XAPK"), f("today.apk", age = 0), f("empty.apk", 0), f("apk notes.txt"))
+        assertEquals(listOf(Win.INSTALLER), found["Some app.apk"]); assertEquals(listOf(Win.INSTALLER), found["Folder/bundle.XAPK"])
+        assertEquals(listOf(Win.EMPTY), found["empty.apk"]); assertEquals(3, found.size)
+        assertFalse("it cannot know that the app is installed", Win.INSTALLER.suggestsDelete)
     }
 
     @Test fun theOtherRules() {
@@ -158,7 +154,7 @@ class EasyWinsTest {
     @Test fun tenThousandFilesAreQuick() {
         val files = List(10_000) { n -> f(if (n % 3 == 0) "F${n % 40}/x$n.pdf" else "x$n.pdf", 1000L + n % 700, n % 1500L, sha = if (n % 2 == 0) "s${n % 900}" else null) }
         val start = System.nanoTime()
-        val found = EasyWins.find(files, root, now, ZoneId.of("UTC")) { null }
+        val found = EasyWins.find(files, root, now, ZoneId.of("UTC"))
         val ms = (System.nanoTime() - start) / 1_000_000
         assertTrue("$ms ms", ms < 2_000); assertTrue(found.size > 3000)
     }

@@ -47,7 +47,7 @@ class ScanService : Service() {
             lock.acquire(LOCK_FOR)
             try {
                 var shown = 0L; var drawn = 0L
-                val result = Scanner(app.db, packageManager, app.root).scan({ cancelled }, ::waitIfHot, ready = app::changed) { p ->
+                val result = Scanner(app.db, app.root).scan({ cancelled }, ::waitIfHot, ready = app::changed) { p ->
                     val now = SystemClock.elapsedRealtime()
                     // A few times a second is plenty for the screen, and once for the notification.
                     if (now - drawn > 200 || p.stage != app.scan.value?.stage || p.note != app.scan.value?.note) { drawn = now; app.scan.value = p }

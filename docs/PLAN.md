@@ -49,4 +49,4 @@ Newest versions are in its open pull requests 5 to 9.
 - New folders go inside Downloads. Files in a named folder there count as sorted: used for learning, not suggested again.
 - The bin is a hidden folder inside Downloads. It never empties itself.
 - Notifications show numbers only, never file names.
-- Installers are recognised only for the maintainer's own apps for now, because Play Protect blocked a build that could see the others (see DESIGN.md).
+- Installers are told by the name alone, because Play Protect blocked builds that opened them (see DESIGN.md).

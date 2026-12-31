@@ -8,25 +8,19 @@ import java.util.Locale
 /** Reasons found without any AI, in the order they are shown. */
 enum class Win(val title: String, val about: String, /** False when it is only worth a look. */ val suggestsDelete: Boolean) {
     COPY("Exact copies", "The same file, byte for byte, is kept somewhere else in Downloads.", true),
-    INSTALLED("Installers for apps you have", "The app is already on this phone, in this version or a newer one.", true),
     UNPACKED("Zips already unpacked", "Everything inside is already beside the zip, compared by checksum.", true),
     UNFINISHED("Unfinished downloads", "These never finished and have not changed for at least a day.", true),
     EMPTY("Empty files", "There is nothing in them.", true),
+    INSTALLER("App installers", "Files that put an app on the phone. Once the app is on it, they are rarely needed again.", false),
     LARGE("Very large files", "Each is 100 MB or more. Only you know if you still need it.", false),
     TWIN("The same file in two folders", "You may have put it in both on purpose.", false),
     OLD("Untouched for years", "Loose in Downloads and not changed for two years or more.", false),
 }
 
-/** What an installer says it is. */
-class Installer(val packageName: String, val code: Long, val version: String)
-
-/** The copy of that app on this phone. */
-class InstalledApp(val title: String, val code: Long, val version: String)
-
 /** Everything known about one file. [sha] is only worked out when another file has the same size. */
 class Facts(
     val id: Long, val path: String, val bytes: Long, val modified: Long,
-    val sha: String? = null, val installer: Installer? = null, val unpackedIn: String? = null,
+    val sha: String? = null, val unpackedIn: String? = null,
 ) {
     val name get() = path.substringAfterLast('/')
     val folder get() = path.substringBeforeLast('/')
@@ -41,7 +35,7 @@ object EasyWins {
     private val MONTH = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.UK)
 
     /** [root] is the Downloads folder. A file straight inside it is loose, and one in a folder counts as sorted. */
-    fun find(files: List<Facts>, root: String, now: Long, zone: ZoneId, installed: (String) -> InstalledApp?): List<Found> {
+    fun find(files: List<Facts>, root: String, now: Long, zone: ZoneId): List<Found> {
         val out = ArrayList<Found>()
         fun shown(folder: String) = if (folder == root) "Downloads" else folder.removePrefix("$root/")
 
@@ -64,19 +58,13 @@ object EasyWins {
             } else if (f.bytes == 0L) {
                 if (quiet >= DAY) out += Found(f.id, Win.EMPTY, "0 bytes")
             }
-            f.installer?.let { i -> installed(i.packageName)?.let { app -> compare(i, app) } }?.let { out += Found(f.id, Win.INSTALLED, it) }
+            // Told by the name alone. This app never opens an installer or asks which apps are on the phone.
+            if (Kind.of(f.name) == Kind.INSTALLER && f.bytes > 0 && quiet >= DAY) out += Found(f.id, Win.INSTALLER, "Not needed once the app is installed")
             f.unpackedIn?.let { out += Found(f.id, Win.UNPACKED, "Everything in it is already in ${shown(it)}") }
             if (f.bytes >= LARGE_BYTES) out += Found(f.id, Win.LARGE, Sizes.words(f.bytes))
             if (f.folder == root && quiet >= OLD_MS) out += Found(f.id, Win.OLD, "Not changed since ${month(f.modified, zone)}")
         }
         return out
-    }
-
-    /** Null when the installer may still be wanted: a newer version, or another build of the same one, as test builds are. */
-    private fun compare(file: Installer, app: InstalledApp): String? = when {
-        app.code > file.code -> "You have a newer ${app.title}: ${app.version}. This is ${file.version}"
-        app.code == file.code && app.version == file.version -> "${app.title} ${app.version} is installed"
-        else -> null
     }
 
     private fun month(at: Long, zone: ZoneId) = MONTH.format(Instant.ofEpochMilli(at).atZone(zone))
