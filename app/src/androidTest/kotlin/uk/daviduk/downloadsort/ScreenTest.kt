@@ -115,10 +115,10 @@ class ScreenTest {
 
         start(UnlockedForTests::class.java)
         find("Start scan").click()
-        find("Scan finished", 60_000); find("Exact copies"); picture("home")
+        find("Scan finished", 60_000); find("Unfinished downloads"); picture("home")
         find("could probably go")
-        find("Exact copies").click()
-        find("Same as Beach.png"); find("which stays"); SystemClock.sleep(1500); picture("copies")
+        find("Unfinished downloads").click()
+        find("Film.mp4.crdownload"); picture("unfinished")
         find("Back").click()
 
         reach("All files").click()
