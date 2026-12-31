@@ -9,9 +9,18 @@ Newest first. Read this, [docs/PLAN.md](docs/PLAN.md) and [docs/DESIGN.md](docs/
 | Plan and model research | Done, except the choice of a small summary model |
 | Foundations | Pull request 1. Builds, unit tests pass. Not yet tried on a phone |
 | Updater for both apps | [PhotoSort pull request 10](https://github.com/MCRDavid/PhotoSort/pull/10) |
+| Scan and easy wins | Pull request 3, on top of 1. Not yet tried on a phone |
 | Everything else | Not started |
 
 ## Log
+
+### 31 December 2026, scan and easy wins
+- The maintainer said yes to one branch and one pull request per topic. Merging still needs their yes.
+- Written: the rules, the scan with its background service, the home screen, a list for each easy win, and all files with search.
+- The tests found that "Photocopy.pdf" was taken for a copy of "Photo". Fixed.
+- Foundations: all emulator tests pass, and CodeQL read 8 of our 8 Kotlin files.
+- PhotoSort pull request 10: its screen test failed by tapping a moving list, not because of the Updater. Took over the
+  same fix that its pull requests 6 to 8 have.
 
 ### 31 December 2026, foundations
 - The maintainer answered the four questions. See the top of docs/PLAN.md.

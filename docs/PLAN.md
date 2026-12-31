@@ -49,4 +49,4 @@ Newest versions are in its open pull requests 5 to 9.
 - New folders go inside Downloads. Files in a named folder there count as sorted: used for learning, not suggested again.
 - The bin is a hidden folder inside Downloads. It never empties itself.
 - Notifications show numbers only, never file names.
-- To spot installers for apps already on the phone, the app must be allowed to see the list of installed apps.
+- To spot installers for apps already on the phone, the app sees which apps have an icon on the home screen. The wider permission for every package is not needed.
