@@ -1,6 +1,11 @@
 # Plan
 
-Waiting for the maintainer's answers. No code yet.
+## Decided by the maintainer, 31 December 2026
+
+- The name is DownloadSort. The app's ID is `uk.daviduk.downloadsort` and never changes.
+- One Updater serves both apps: PhotoSort's is extended, in the [PhotoSort repository](https://github.com/MCRDavid/PhotoSort).
+- Space on the phone is short, so a 2.48 GB summary model is out. The summary model is chosen before stage 3, from the small ones in [MODELS.md](MODELS.md).
+- `main` changes only through pull requests the maintainer has tried and approved.
 
 ## Shape
 
@@ -12,9 +17,10 @@ Three parts inside the main app, so that a bad file or a stuck model cannot take
 | Reader (Android isolated process) | Only the one file it is handed, read only | Opens PDF, docx, zip and pictures. No permissions. A crash loses one file's details, not the scan |
 | AI | Only text and small pictures it is handed (by design, not enforced by Android) | Models. Restarted if stuck |
 
-A separate Updater has internet and no file access. No part of the main app can go online.
+The shared Updater has internet and no file access. No part of the main app can go online. Models are
+handed over one at a time and the Updater deletes its copy after each, so the spare space needed is one model and not all of them.
 
-Kotlin 2.4 rather than 2.5: CodeQL's support page lists Kotlin 1.8.0 to 2.4.2x. The exact version is settled by the first build.
+Kotlin 2.4.21 rather than 2.5: CodeQL's support page lists Kotlin 1.8.0 to 2.4.2x.
 
 ## Reused from PhotoSort
 
@@ -26,8 +32,8 @@ Newest versions are in its open pull requests 5 to 9.
 
 | Stage | Pull request | Contents |
 | --- | --- | --- |
-| 1 | Foundations | Two apps, build checks that fail on internet access, lock, screenshot block, Last problem panel, GitHub checks, CodeQL |
-| 1 | Updater | Test builds: list, switch, update. Model downloads |
+| 1 | Foundations | Main app, build checks that fail on internet access, lock, screenshot block, Last problem panel, GitHub checks, CodeQL |
+| 1 | Updater for both apps | In the PhotoSort repository: also list, switch and update DownloadSort builds. Models per app |
 | 1 | Scan and easy wins | Facts, hashes, duplicates, unfinished, installers, unpacked zips, empty, large, old. Tested with 10,000 made-up files. Nothing moves |
 | 2 | Moves, bin and undo | Log first, rename only, crash recovery |
 | 2 | Swipe cards and lists | Swipes, buttons, multi-select, full screen preview |

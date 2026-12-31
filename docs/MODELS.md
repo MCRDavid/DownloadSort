@@ -1,5 +1,21 @@
 # AI models: research and proposal
 
+> **Decided 31 December 2026:** Gemma 4 E2B (2.48 GB) is not used, because the phone does not have the space.
+> Its results stay below for comparison. The other three models come to about 427 MB.
+>
+> Small summary models still in the running, all from litert-community on Hugging Face:
+>
+> | Model | Bytes | Licence | Tried here |
+> | --- | --- | --- | --- |
+> | None: title and key lines picked by rules | 0 | | Not yet |
+> | Google 200M summariser | 117,587,968 | Gemma | No. Made for a banned library, and it is not known whether LiteRT-LM can run it |
+> | LFM2.5 350M, 4-bit | 248,053,760 | Its own ("other") | No |
+> | Qwen3 0.6B, 4-bit | 347,251,840 | Apache 2.0 | No |
+> | Granite 4.0 H 350M, 8-bit | 436,060,160 | Apache 2.0 | No |
+> | Qwen3.5 0.8B, 4/8-bit | 486,539,264 | Apache 2.0 | Yes: about 5 of 7 usable, one invented fact |
+>
+> They get the same test on made-up documents before one is proposed for stage 3.
+
 Checked on 31 December 2026 against the publishers' own pages, files and hashes. Proposal only:
 nothing here has run on a Snapdragon 8 Gen 2 yet.
 
@@ -7,7 +23,6 @@ nothing here has run on a Snapdragon 8 Gen 2 yet.
 
 | Job | Model | Size (bytes) | Licence |
 | --- | --- | --- | --- |
-| Summaries | Gemma 4 E2B | 2,481,831,936 | Apache 2.0 |
 | Similar documents, folder choice, search by meaning | EmbeddingGemma 2 Text 270M | 164,626,432 | Apache 2.0 |
 | Similar images | SigLIP 2 base (same file as PhotoSort) | 185,437,744 | Apache 2.0 |
 | Reading scans and screenshots | PP-OCRv6 Small: find text | 12,380,664 | Apache 2.0 |
