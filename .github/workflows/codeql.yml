@@ -54,16 +54,13 @@ jobs:
           ./gradlew --no-daemon --console=plain --no-build-cache --no-configuration-cache --rerun-tasks
           -Pkotlin.compiler.execution.strategy=in-process :core:compileKotlin :app:compileDebugKotlin
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
-        id: analyse
         with:
           category: /language:${{ matrix.language }}
-      - if: matrix.language == 'java-kotlin'
+      # Runs even if the results could not be sent.
+      - if: ${{ !cancelled() && matrix.language == 'java-kotlin' }}
         name: Check that the Kotlin really was read
-        env:
-          DATABASES: ${{ steps.analyse.outputs.db-locations }}
         run: |
-          db=$(jq -r '.java // ."java-kotlin"' <<<"$DATABASES")
-          unzip -Z1 "$db/src.zip" | grep '\.kt$' | sed "s|^/*${GITHUB_WORKSPACE#/}/||" | sort -u > read.txt
+          unzip -Z1 "$RUNNER_TEMP/codeql_databases/java/src.zip" | grep '\.kt$' | sed "s|^/*${GITHUB_WORKSPACE#/}/||" | sort -u > read.txt
           git ls-files 'core/src/main/*.kt' 'app/src/main/*.kt' 'app/src/debug/*.kt' | sort > ours.txt
           echo "CodeQL read $(comm -12 read.txt ours.txt | wc -l) of our $(wc -l < ours.txt) Kotlin files"
           missed=$(comm -13 read.txt ours.txt)
