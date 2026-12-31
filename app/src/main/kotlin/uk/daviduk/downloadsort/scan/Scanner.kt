@@ -42,7 +42,7 @@ class Scanner(private val db: Db, private val root: File) {
         now: Long = System.currentTimeMillis(), progress: (ScanProgress) -> Unit,
     ): ScanResult {
         val began = System.nanoTime()
-        var unreadable = 0; var read = 0
+        var unreadable = 0
         var warm: String? = null
         var last = ScanProgress("Listing your files")
         fun show(p: ScanProgress) { last = p; progress(if (warm != null) p.copy(note = warm) else p) }
@@ -63,44 +63,7 @@ class Scanner(private val db: Db, private val root: File) {
         saveWins(now)
         ready()
 
-        // Exact copies. Only files of the same size can be the same, so most are never read.
-        val alike = db.known().map { it.facts }.filter { it.bytes > 0 }.groupBy { it.bytes }.values.filter { it.size > 1 }.sortedByDescending { it[0].bytes }
-        val todo = alike.filter { group -> group.any { it.sha == null } }
-        // Every file is counted, plus its size, so many small ones move the bar as well as one large one.
-        val work = todo.sumOf { g -> g.count { it.sha == null } * (COST + g[0].bytes) }.toFloat()
-        var done = 0f
-        val pace = Pace { System.nanoTime() / 1_000_000 }.apply { start() }
-        fun tell(size: Long) = show(ScanProgress(
-            "Looking for exact copies", if (work > 0) (done / work).coerceIn(0f, 1f) else null, "", pace.left(done, work),
-            if (size >= BIG) "Reading a large file, ${Sizes.words(size)}. The whole file is compared." else null,
-        ))
-        val waiting = HashMap<Long, String>()
-        var saved = System.nanoTime()
-        fun saveShas() { if (waiting.isNotEmpty()) db.setSha(waiting); waiting.clear(); saved = System.nanoTime() }
-        try {
-            for (group in todo) {
-                val size = group[0].bytes
-                // Large files are first compared by their start and end, which usually settles it.
-                val ends = HashMap<Long, String>()
-                if (size > 4 * Look.ENDS) for (f in group) { check(); try { ends[f.id] = Look.ends(File(f.path)) } catch (_: IOException) { unreadable++ } }
-                val same = ends.values.groupingBy { it }.eachCount()
-                for (f in group) if (f.sha == null) {
-                    check()
-                    val goal = done + COST + size
-                    if (size <= 4 * Look.ENDS || (same[ends[f.id]] ?: 0) > 1) try {
-                        done += COST
-                        val sha = Look.sha(File(f.path), stopped) { n -> done += n; tell(size) }
-                        read++
-                        // Written to while it was being read, so this answer may be wrong.
-                        if (Look.unchanged(f.path, size, f.modified)) waiting[f.id] = sha
-                    } catch (_: IOException) { unreadable++ }
-                    done = goal
-                    tell(size)
-                    if (waiting.size >= 200 || System.nanoTime() - saved > SAVE_NS) saveShas()
-                }
-            }
-        } finally { saveShas() }
-
+        val pace = Pace { System.nanoTime() / 1_000_000 }
         val files = db.known()
         val sizes = files.associate { it.facts.path to it.facts.bytes }
         val changed = files.associate { it.facts.path to it.facts.modified }
@@ -120,7 +83,7 @@ class Scanner(private val db: Db, private val root: File) {
         check()
         show(ScanProgress("Putting the easy wins together"))
         saveWins(now)
-        return ScanResult(seen.size, read, unreadable, (System.nanoTime() - began) / 1_000_000)
+        return ScanResult(seen.size, 0, unreadable, (System.nanoTime() - began) / 1_000_000)
     }
 
     private fun saveWins(now: Long) =
@@ -134,8 +97,6 @@ class Scanner(private val db: Db, private val root: File) {
     }
 
     private companion object {
-        const val COST = 200_000L
         const val BIG = 200_000_000L
-        const val SAVE_NS = 2_000_000_000L
     }
 }
