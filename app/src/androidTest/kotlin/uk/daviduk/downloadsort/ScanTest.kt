@@ -50,7 +50,7 @@ class ScanTest {
         assertEquals(before.size, result.files); assertEquals(0, result.unreadable)
         assertEquals(setOf("Letter (1).txt"), names(Win.COPY))
         assertEquals(setOf("DownloadSort.apk", "broken.apk"), names(Win.INSTALLER))
-        assertEquals(setOf("Trip.zip"), names(Win.UNPACKED))
+        assertTrue("this build opens no zip", names(Win.UNPACKED).isEmpty())
         assertEquals(setOf("film.mp4.crdownload"), names(Win.UNFINISHED))
         assertEquals(setOf("nothing.txt"), names(Win.EMPTY))
         assertEquals(setOf("ancient.txt"), names(Win.OLD))
