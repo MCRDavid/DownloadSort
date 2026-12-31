@@ -97,6 +97,11 @@ androidComponents {
                 variant.applicationId.map { id ->
                     listOf(
                         "android.permission.USE_BIOMETRIC",
+                        "android.permission.MANAGE_EXTERNAL_STORAGE",
+                        "android.permission.FOREGROUND_SERVICE",
+                        "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
+                        "android.permission.POST_NOTIFICATIONS",
+                        "android.permission.WAKE_LOCK",
                         // Made by AndroidX for the app's own use. It gives access to nothing.
                         "$id.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
                     )

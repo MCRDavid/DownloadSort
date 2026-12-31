@@ -31,6 +31,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import uk.daviduk.downloadsort.BuildConfig
 import uk.daviduk.downloadsort.DownloadSortApp
+import uk.daviduk.downloadsort.core.Win
 
 @Composable
 fun LockScreen(message: String?, onUnlock: () -> Unit) = Surface(Modifier.fillMaxSize()) {
@@ -42,32 +43,21 @@ fun LockScreen(message: String?, onUnlock: () -> Unit) = Surface(Modifier.fillMa
     }
 }
 
-/** Which screen is showing, as a path such as "home/settings". */
+/** Which screen is showing, as a path such as "home/win:COPY". */
 @Composable
-fun DownloadSortScreens(app: DownloadSortApp) {
+fun DownloadSortScreens(app: DownloadSortApp, resumes: Int, onAskPermission: () -> Unit = {}) {
     var path by rememberSaveable { mutableStateOf("home") }
     // Remembers how far each screen was scrolled while another is open on top of it.
     val places = rememberSaveableStateHolder()
     val back = { val old = path; path = path.substringBeforeLast('/', "home"); if (old != path) places.removeState(old) }
     val open = { next: String -> path = "$path/$next" }
+    val here = path.substringAfterLast('/')
     places.SaveableStateProvider(path) {
-        when (path.substringAfterLast('/')) {
+        when (here.substringBefore(':')) {
+            "win" -> WinScreen(app, Win.valueOf(here.substringAfter(':')), back)
+            "files" -> AllFilesScreen(app, back)
             "settings" -> SettingsScreen(app, back)
-            else -> HomeScreen(open)
-        }
-    }
-}
-
-@Composable
-private fun HomeScreen(open: (String) -> Unit) = Page("DownloadSort", null) { inside ->
-    Column(Modifier.padding(inside).verticalScroll(rememberScrollState()).padding(16.dp), Arrangement.spacedBy(12.dp)) {
-        Panel {
-            Text("Nothing to sort yet", style = MaterialTheme.typography.titleMedium)
-            Quiet("This first build is here to try the lock and the installation. It cannot see any files. Scanning comes next.")
-        }
-        Panel(onClick = { open("settings") }) {
-            Text("Settings", style = MaterialTheme.typography.titleMedium)
-            Quiet("Last problem, and which build this is.")
+            else -> HomeScreen(app, resumes, onAskPermission, open)
         }
     }
 }

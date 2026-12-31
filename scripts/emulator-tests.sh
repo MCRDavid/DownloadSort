@@ -15,6 +15,8 @@ adb shell settings put system screen_off_timeout 1800000
 adb shell settings put global hide_error_dialogs 1
 adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null
 adb shell am force-stop com.google.android.apps.nexuslauncher
+adb shell appops set --uid $pkg MANAGE_EXTERNAL_STORAGE allow
+adb shell pm grant $pkg android.permission.POST_NOTIFICATIONS
 adb logcat -c
 
 fail=0
@@ -28,8 +30,10 @@ run() {
 }
 run ScreenTest#step1_noInternet 120
 run ScreenTest#step2_lastProblemLeavesOutFileNames 180
+run ScanTest 420
+run ScreenTest#step3_scanAndLook 240
 adb shell locksettings set-pin 1234
-run ScreenTest#step3_lockAndScreenshotBlock 180
+run ScreenTest#step4_lockAndScreenshotBlock 180
 
 # The build for the phone is shrunk, which the tests above do not cover. Check that it starts.
 echo "::group::The shrunk build starts"
@@ -48,5 +52,6 @@ adb shell locksettings clear --old 1234
 
 adb pull /sdcard/Android/data/$pkg/files/shots "$out/" >/dev/null 2>&1
 adb logcat -d > "$out/logcat.txt"
+grep -E "DownloadSortTest" "$out/logcat.txt" | sed 's/^.*DownloadSortTest: //'
 echo "Freezes and crashes in our app:"; grep -E "ANR in uk.daviduk|FATAL EXCEPTION" -A2 "$out/logcat.txt" || echo none
 exit $fail

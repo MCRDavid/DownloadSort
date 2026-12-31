@@ -12,6 +12,6 @@ class UnlockedForTests : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { DownloadSortTheme { DownloadSortScreens(application as DownloadSortApp) } }
+        setContent { DownloadSortTheme { DownloadSortScreens(application as DownloadSortApp, 0) } }
     }
 }
