@@ -28,7 +28,9 @@ Choices worth knowing:
 - One copy always stays. In order: one in a folder, one without "(1)", the oldest.
 - The same file in two folders is only pointed out. So are neighbours in one folder with different names.
 - An installer with the same version number but another version name is left alone: test builds are like that.
-- To see which apps are installed, the app asks only for those with an icon on the home screen, not for every package.
+- Installers are recognised only for DownloadSort, PhotoSort and their Updater. The first build could see every app with
+  an icon on the home screen, and Google Play Protect blocked it on a real phone as fake. The foundations build, with the
+  same name and key, was let through. Whether seeing other apps was the reason is being tested, and is not yet known.
 - Small pictures come from Android's media store, which makes them in its own process.
 - Nothing is worked out inside a database transaction. A change to a table needs an upgrade step (`Db.kt`).
 

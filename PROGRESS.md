@@ -14,6 +14,13 @@ Newest first. Read this, [docs/PLAN.md](docs/PLAN.md) and [docs/DESIGN.md](docs/
 
 ## Log
 
+### 31 December 2026, Play Protect blocked the first scan build
+- On the phone, Play Protect scanned the pull request 3 build `66772dc` and blocked it: "This app is fake. It tries to take
+  over your device or steal your data". Rebuilt from source here, that build is the same apart from the signature and the
+  note of its commit, so it was not tampered with.
+- The pull request 1 build, same name and key, installed. PhotoSort has more permissions and installs, but cannot see other apps.
+- So this build can no longer see other apps, and nothing else changed, to test that one difference. The cause is not known yet.
+
 ### 31 December 2026, scan and easy wins
 - The maintainer said yes to one branch and one pull request per topic. Merging still needs their yes.
 - Written: the rules, the scan with its background service, the home screen, a list for each easy win, and all files with search.

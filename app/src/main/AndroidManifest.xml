@@ -16,13 +16,11 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
-    <!-- To tell which installers in Downloads belong to an app already on the phone. This shows apps with
-         an icon on the home screen, so the wider permission to see every package is not needed. -->
+    <!-- To tell which installers in Downloads belong to one of the maintainer's own apps already on the
+         phone. Being able to see every app is left out: see docs/DESIGN.md. -->
     <queries>
-        <intent>
-            <action android:name="android.intent.action.MAIN" />
-            <category android:name="android.intent.category.LAUNCHER" />
-        </intent>
+        <package android:name="uk.daviduk.photosort" />
+        <package android:name="uk.daviduk.photosort.updater" />
     </queries>
 
     <application
