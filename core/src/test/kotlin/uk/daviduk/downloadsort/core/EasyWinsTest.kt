@@ -33,9 +33,17 @@ class EasyWinsTest {
     }
 
     @Test fun kindsComeFromTheName() {
-        assertEquals(Kind.PDF, Kind.of("Bill.PDF"))
-        assertEquals(Kind.IMAGE, Kind.of("a.b.jpeg"))
-        for (n in listOf("README", ".jpg", "x.", "odd.j pg", "v1.2-final")) assertEquals(n, Kind.OTHER, Kind.of(n))
+        assertEquals("pdf", Kind.ending("Bill.PDF")); assertEquals("jpeg", Kind.ending("a.b.jpeg"))
+        for (n in listOf("README", ".jpg", "x.", "odd.j pg", "v1.2-final")) assertEquals(n, "", Kind.ending(n))
+        for ((type, kind) in listOf(
+            null to Kind.OTHER, "application/pdf" to Kind.PDF, "image/jpeg" to Kind.IMAGE, "text/csv" to Kind.SHEET, "text/plain" to Kind.DOCUMENT, "text/html" to Kind.WEB,
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document" to Kind.DOCUMENT,
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" to Kind.SHEET,
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation" to Kind.SLIDES,
+            "application/zip" to Kind.ARCHIVE, "application/octet-stream" to Kind.OTHER,
+        )) assertEquals(type, kind, Kind.of("x", type))
+        for (n in listOf("a.apk", "a.apks", "a.APKM", "a.xapk")) assertTrue(n, Kind.isInstaller(n))
+        for (n in listOf("a.zip", "apk", "a.apkmirror")) assertFalse(n, Kind.isInstaller(n))
         assertEquals("Bill.pdf", Names.withoutCopyMark("Bill (12).pdf"))
         assertEquals("Bill.pdf", Names.withoutCopyMark("Bill - Copy (2).pdf"))
         for (n in listOf("(1).pdf", "Photocopy.pdf", "Budget (2024).pdf", "Bill.pdf")) assertFalse(n, Names.hasCopyMark(n))

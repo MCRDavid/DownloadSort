@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.provider.MediaStore
 import android.util.LruCache
 import android.util.Size
+import android.webkit.MimeTypeMap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -52,6 +53,8 @@ import uk.daviduk.downloadsort.core.Sizes
 import uk.daviduk.downloadsort.core.Win
 import uk.daviduk.downloadsort.data.Item
 
+private fun kind(item: Item) = Kind.of(item.name, MimeTypeMap.getSingleton().getMimeTypeFromExtension(Kind.ending(item.name)))
+
 /**
  * Small pictures, made by Android's own media store in its own process, so a damaged picture is never
  * opened inside this app. Kept in memory only, and forgotten when the app locks.
@@ -66,7 +69,7 @@ object Thumbs {
     fun clear() = cache.evictAll()
 
     suspend fun load(context: Context, item: Item): Bitmap? {
-        val table = when (Kind.of(item.name)) {
+        val table = when (kind(item)) {
             Kind.IMAGE -> MediaStore.Images.Media.EXTERNAL_CONTENT_URI
             Kind.VIDEO -> MediaStore.Video.Media.EXTERNAL_CONTENT_URI
             else -> return null
@@ -103,7 +106,7 @@ private fun FileRow(item: Item, root: String) = Row(Modifier.fillMaxWidth().padd
         Text(item.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
         val date = DATE.format(Instant.ofEpochMilli(item.modified).atZone(ZoneId.systemDefault()))
         val folder = if (item.folder == root) "" else "\nIn ${item.folder.removePrefix("$root/")}"
-        Quiet("${Kind.of(item.name).title}, ${Sizes.words(item.bytes)}, $date$folder")
+        Quiet("${kind(item).title}, ${Sizes.words(item.bytes)}, $date$folder")
         item.reason?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary) }
     }
 }

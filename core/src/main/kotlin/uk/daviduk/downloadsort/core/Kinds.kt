@@ -1,28 +1,32 @@
 package uk.daviduk.downloadsort.core
 
 /** What a file is, going by its name alone. Instant, and good enough to show straight away. */
-enum class Kind(val title: String, private vararg val endings: String) {
-    IMAGE("Picture", "jpg", "jpeg", "png", "gif", "webp", "heic", "heif", "avif", "bmp", "dng", "svg", "tif", "tiff"),
-    VIDEO("Video", "mp4", "mkv", "mov", "webm", "avi", "3gp", "m4v", "ts"),
-    AUDIO("Sound", "mp3", "m4a", "ogg", "opus", "wav", "flac", "aac", "amr", "mid"),
-    PDF("PDF", "pdf"),
-    DOCUMENT("Document", "doc", "docx", "odt", "rtf", "txt", "md", "pages", "epub", "mobi", "azw3"),
-    SHEET("Spreadsheet", "xls", "xlsx", "ods", "csv", "tsv", "numbers"),
-    SLIDES("Slides", "ppt", "pptx", "odp", "key"),
-    INSTALLER("Android installer", "apk", "apks", "apkm", "xapk"),
-    ARCHIVE("Archive", "zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "xz", "zst"),
-    PROGRAM("Computer program or disk", "exe", "msi", "dmg", "pkg", "deb", "rpm", "iso", "img", "appimage", "jar"),
-    WEB("Web page or data", "html", "htm", "mht", "mhtml", "json", "xml", "yaml", "yml", "ics", "vcf", "log"),
-    OTHER("File");
+enum class Kind(val title: String) {
+    IMAGE("Picture"), VIDEO("Video"), AUDIO("Sound"), PDF("PDF"), DOCUMENT("Document"), SHEET("Spreadsheet"), SLIDES("Slides"),
+    INSTALLER("Android installer"), ARCHIVE("Archive"), WEB("Web page or data"), OTHER("File");
 
     companion object {
-        private val byEnding = entries.flatMap { k -> k.endings.map { it to k } }.toMap()
-
         /** The ending without its dot, in small letters, or nothing. */
         fun ending(name: String): String =
             name.substringAfterLast('.', "").lowercase().takeIf { it.length in 1..12 && it.all(Char::isLetterOrDigit) && !name.startsWith(".$it") }.orEmpty()
 
-        fun of(name: String): Kind = byEnding[ending(name)] ?: OTHER
+        /** [type] is what Android's own list says about the ending, such as "image/png", or null. */
+        fun of(name: String, type: String?): Kind = when {
+            isInstaller(name) -> INSTALLER
+            type == null -> OTHER
+            type.startsWith("image/") -> IMAGE
+            type.startsWith("video/") -> VIDEO
+            type.startsWith("audio/") -> AUDIO
+            type.endsWith("/pdf") -> PDF
+            listOf("sheet", "excel", "csv").any { it in type } -> SHEET
+            listOf("presentation", "powerpoint").any { it in type } -> SLIDES
+            listOf("html", "xml", "json", "calendar", "vcard").any { it in type.replace("openxml", "") } -> WEB
+            type.startsWith("text/") || listOf("word", "opendocument.text", "epub", "rtf").any { it in type } -> DOCUMENT
+            listOf("zip", "rar", "tar", "7z").any { it in type } -> ARCHIVE
+            else -> OTHER
+        }
+
+        fun isInstaller(name: String) = ending(name).let { it == "xapk" || it.length <= 4 && it.startsWith("apk") }
     }
 }
 
