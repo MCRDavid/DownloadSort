@@ -1,11 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- INTERNET and ACCESS_NETWORK_STATE must never appear here or come from a library.
          The build checks the final merged manifest and fails on any permission that is not on the
          list in build.gradle.kts. Do not hide one with tools:node="remove": find out which
          library wants it and drop the library. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- Downloads holds every kind of file, put there by many apps. Android has no smaller permission for that. -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage" />
+    <!-- Keeps a long scan running with the screen off, with a notification. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <application
         android:name=".DownloadSortApp"
@@ -30,5 +39,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <service
+            android:name=".scan.ScanService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Long scan of the user's own Downloads folder on the phone, started by the user" />
+        </service>
     </application>
 </manifest>

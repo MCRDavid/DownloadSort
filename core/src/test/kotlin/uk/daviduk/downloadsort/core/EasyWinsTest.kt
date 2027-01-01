@@ -1,0 +1,128 @@
+package uk.daviduk.downloadsort.core
+
+import java.io.File
+import java.io.IOException
+import java.nio.file.Files
+import java.time.ZoneId
+import kotlin.random.Random
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class EasyWinsTest {
+    @get:Rule val temp = TemporaryFolder()
+    private val day = 86_400_000L
+    private val now = 1_800_000_000_000L
+    private val root = "/d"
+    private var ids = 0L
+    private fun f(path: String, bytes: Long = 5, age: Long = 30, sha: String? = null) =
+        Facts(++ids, "$root/$path", bytes, now - age * day, sha)
+
+    private fun wins(vararg files: Facts): Map<String, List<Win>> {
+        val names = files.associate { it.id to it.path.removePrefix("$root/") }
+        return EasyWins.find(files.toList(), root, now, ZoneId.of("UTC")).groupBy({ names.getValue(it.fileId) }, { it.win })
+    }
+
+    @Test fun kindsComeFromTheName() {
+        assertEquals(Kind.PDF, Kind.of("Bill.PDF"))
+        assertEquals(Kind.IMAGE, Kind.of("a.b.jpeg"))
+        for (n in listOf("README", ".jpg", "x.", "odd.j pg", "v1.2-final")) assertEquals(n, Kind.OTHER, Kind.of(n))
+        assertEquals("Bill.pdf", Names.withoutCopyMark("Bill (12).pdf"))
+        assertEquals("Bill.pdf", Names.withoutCopyMark("Bill - Copy (2).pdf"))
+        for (n in listOf("(1).pdf", "Photocopy.pdf", "Budget (2024).pdf", "Bill.pdf")) assertFalse(n, Names.hasCopyMark(n))
+        assertTrue(Names.isUnfinished("film.mp4.crdownload")); assertTrue(Names.isUnfinished(".pending-1700000000-a.pdf"))
+        assertFalse(Names.isUnfinished("spare part.pdf"))
+    }
+
+    @Test fun sizesReadWell() {
+        assertEquals(listOf("0 bytes", "1 byte", "999 bytes", "1 KB", "1.0 MB", "9.9 MB", "10 MB", "315 MB", "1.0 GB", "2.5 GB"),
+            listOf(0L, 1, 999, 1_000, 999_600, 9_940_000, 9_960_000, 315_300_000, 999_600_000, 2_481_831_936).map(Sizes::words))
+    }
+
+    @Test fun oneCopyAlwaysStays() {
+        assertEquals(mapOf("Bill (1).pdf" to listOf(Win.COPY)), wins(f("Bill.pdf", age = 3, sha = "a"), f("Bill (1).pdf", age = 9, sha = "a")))
+        // The one already put in a folder stays.
+        assertEquals(mapOf("Bill.pdf" to listOf(Win.COPY)), wins(f("Bill.pdf", sha = "a"), f("Bills/Bill (1).pdf", sha = "a")))
+        // Two folders: worth a look and no more.
+        assertEquals(listOf(listOf(Win.TWIN)), wins(f("Bills/a.pdf", sha = "a"), f("Home/a.pdf", sha = "a")).values.toList())
+        assertEquals(listOf(listOf(Win.TWIN)), wins(f("site/red.png", sha = "a"), f("site/blue.png", sha = "a")).values.toList())
+        assertEquals(mapOf("Bills/a (1).pdf" to listOf(Win.COPY)), wins(f("Bills/a.pdf", sha = "a"), f("Bills/a (1).pdf", sha = "a")))
+        assertTrue(wins(f("a.pdf", sha = "a"), f("b.pdf", sha = "b"), f("c.pdf"), f("d.pdf")).isEmpty())
+        val random = Random(1)
+        repeat(300) {
+            val files = List(random.nextInt(2, 9)) { n -> f(listOf("", "A/", "B/").random(random) + "x$n" + listOf("", " (1)").random(random) + ".pdf", age = random.nextLong(1, 90), sha = "abc"[random.nextInt(3)].toString()) }
+            val copies = EasyWins.find(files, root, now, ZoneId.of("UTC")).filter { it.win == Win.COPY }.map { it.fileId }.toSet()
+            for ((_, same) in files.groupBy { it.sha }) assertTrue(same.any { it.id !in copies })
+        }
+    }
+
+    @Test fun installersAreToldByNameAndOnlyWorthALook() {
+        val found = wins(f("Some app.apk"), f("Folder/bundle.XAPK"), f("today.apk", age = 0), f("empty.apk", 0), f("apk notes.txt"))
+        assertEquals(listOf(Win.INSTALLER), found["Some app.apk"]); assertEquals(listOf(Win.INSTALLER), found["Folder/bundle.XAPK"])
+        assertEquals(listOf(Win.EMPTY), found["empty.apk"]); assertEquals(3, found.size)
+        assertFalse("it cannot know that the app is installed", Win.INSTALLER.suggestsDelete)
+    }
+
+    @Test fun theOtherRules() {
+        val found = wins(
+            f("a.crdownload", 500), f("new.part", 500, age = 0), f("empty.txt", 0), f("fresh.txt", 0, age = 0), f("half.part", 0),
+            f("big.mp4", 100_000_000), f("nearly.mp4", 99_999_999), f("old.pdf", age = 731), f("Receipts/old.pdf", age = 731), f("future.pdf", age = -400),
+        )
+        assertEquals(mapOf("a.crdownload" to listOf(Win.UNFINISHED), "empty.txt" to listOf(Win.EMPTY), "half.part" to listOf(Win.UNFINISHED),
+            "big.mp4" to listOf(Win.LARGE), "old.pdf" to listOf(Win.OLD)), found)
+    }
+
+    // Real files, all made up.
+
+    private fun make(path: String, text: String = path) = File(temp.root, path).apply { parentFile!!.mkdirs(); writeText(text) }
+
+    @Test fun listsFilesAndLeavesHiddenOnesAlone() {
+        make("a.txt"); make("Sub/Deep/b.txt"); make(".hidden"); make(".bin/c.txt"); make(".pending-17-d.pdf"); File(temp.root, "none").mkdir()
+        Files.createSymbolicLink(File(temp.root, "link").toPath(), File("/etc").toPath())
+        val names = Look.list(temp.root).map { it.path.removePrefix(temp.root.path + "/") }.sorted()
+        assertEquals(listOf(".pending-17-d.pdf", "Sub/Deep/b.txt", "a.txt"), names)
+        assertThrows(IOException::class.java) { Look.list(File(temp.root, "gone")) }
+        assertThrows(Stopped::class.java) { Look.list(temp.root, stopped = { true }) }
+    }
+
+    @Test fun comparesFiles() {
+        val a = make("a", "x".repeat(300_000)); val b = make("b", "x".repeat(150_000) + "y" + "x".repeat(149_999))
+        assertEquals(Look.ends(a), Look.ends(b)); assertNotEquals(Look.sha(a), Look.sha(b))
+        assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", Look.sha(make("c", "abc")))
+        Look.ends(make("tiny", "z")); assertThrows(Stopped::class.java) { Look.sha(a, { true }) }
+    }
+
+    @Test fun noticesAFileThatChangedMeanwhile() {
+        val file = make("a", "abc")
+        // Not on a whole second: two clocks that round differently would call this file changed.
+        java.nio.file.Files.setLastModifiedTime(file.toPath(), java.nio.file.attribute.FileTime.fromMillis(1_700_000_000_567))
+        val seen = Look.list(temp.root).single { it.path == file.path }
+        assertEquals(1_700_000_000_567, seen.modified)
+        assertTrue(Look.unchanged(seen.path, seen.bytes, seen.modified))
+        assertFalse(Look.unchanged(seen.path, seen.bytes, 1_700_000_000_000)); assertFalse(Look.unchanged(seen.path, 4, seen.modified))
+        file.delete(); assertFalse(Look.unchanged(seen.path, seen.bytes, seen.modified))
+    }
+
+    @Test fun zipsAreToldByTheFolderBesideThem() {
+        val found = wins(
+            f("Trip.zip"), f("Trip/days/one.txt"), f("Work/Plans.ZIP"), f("Work/Plans/a.pdf"),
+            f("Closed.zip"), f("Work/Trip.zip"), f("Tripod.zip"), f("Trip.pdf"), f("d.zip"),
+        )
+        assertEquals(mapOf("Trip.zip" to listOf(Win.UNPACKED), "Work/Plans.ZIP" to listOf(Win.UNPACKED)), found)
+        assertFalse("nobody has looked inside", Win.UNPACKED.suggestsDelete)
+    }
+
+    @Test fun tenThousandFilesAreQuick() {
+        val files = List(10_000) { n -> f(if (n % 3 == 0) "F${n % 40}/x$n.pdf" else "x$n.pdf", 1000L + n % 700, n % 1500L, sha = if (n % 2 == 0) "s${n % 900}" else null) }
+        val start = System.nanoTime()
+        val found = EasyWins.find(files, root, now, ZoneId.of("UTC"))
+        val ms = (System.nanoTime() - start) / 1_000_000
+        assertTrue("$ms ms", ms < 2_000); assertTrue(found.size > 3000)
+    }
+}

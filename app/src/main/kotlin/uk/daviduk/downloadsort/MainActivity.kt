@@ -10,10 +10,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import uk.daviduk.downloadsort.ui.LockScreen
+import uk.daviduk.downloadsort.ui.Thumbs
 import uk.daviduk.downloadsort.ui.DownloadSortScreens
 import uk.daviduk.downloadsort.ui.DownloadSortTheme
 
@@ -21,7 +23,11 @@ import uk.daviduk.downloadsort.ui.DownloadSortTheme
 class MainActivity : ComponentActivity() {
     private var unlocked by mutableStateOf(false)
     private var lockMessage by mutableStateOf<String?>(null)
+    /** Goes up each time the app comes back, so permissions are checked again. */
+    private var resumes by mutableIntStateOf(0)
     private var asking: CancellationSignal? = null
+    /** Android's own permission box pauses this screen too, and its answer must reach the screen that asked. */
+    private var permissionBox = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
@@ -30,7 +36,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             DownloadSortTheme {
-                if (unlocked) DownloadSortScreens(application as DownloadSortApp)
+                if (unlocked) DownloadSortScreens(application as DownloadSortApp, resumes) { permissionBox = true }
                 else LockScreen(lockMessage, ::unlock)
             }
         }
@@ -38,6 +44,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        permissionBox = false
+        resumes++
         if (!unlocked && asking == null) unlock()
     }
 
@@ -47,7 +55,7 @@ class MainActivity : ComponentActivity() {
      */
     override fun onPause() {
         super.onPause()
-        lock()
+        if (!permissionBox) lock()
     }
 
     override fun onStop() {
@@ -57,6 +65,7 @@ class MainActivity : ComponentActivity() {
 
     private fun lock() {
         unlocked = false
+        Thumbs.clear()
     }
 
     private fun unlock() {

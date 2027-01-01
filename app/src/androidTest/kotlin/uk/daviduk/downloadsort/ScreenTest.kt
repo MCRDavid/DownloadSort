@@ -14,6 +14,7 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
+import androidx.test.uiautomator.Until
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -55,6 +56,29 @@ class ScreenTest {
         throw AssertionError("\"$text\" is not on screen. On screen: ${device.findObjects(By.textContains("")).mapNotNull { it.text }.take(40)}")
     }
 
+    /** Drags the list by a third of the screen and lets it come to rest. A tap on a moving list only stops it. */
+    private fun drag(down: Boolean) {
+        val low = device.displayHeight * 7 / 10; val high = device.displayHeight * 4 / 10
+        device.swipe(device.displayWidth / 2, if (down) low else high, device.displayWidth / 2, if (down) high else low, 20)
+        device.waitForIdle()
+        SystemClock.sleep(800)
+    }
+
+    /** Scrolls until [text] shows, first down and then up, because screens stay where they were scrolled to. */
+    private fun reach(text: String): UiObject2 {
+        device.wait(Until.hasObject(By.textContains(text)), 2000)
+        for (down in List(6) { true } + List(8) { false }) {
+            try {
+                (settled(text) ?: settled(text))?.let {
+                    val b = it.visibleBounds
+                    if (b.height() > 20 && b.bottom < device.displayHeight * 0.93 && b.top > device.displayHeight * 0.13) return it
+                }
+            } catch (_: StaleObjectException) { continue }
+            drag(down)
+        }
+        return find(text, 2000)
+    }
+
     private fun picture(name: String) { SystemClock.sleep(700); device.takeScreenshot(File(pictures, "$name.png")) }
 
     @Test fun step1_noInternet() {
@@ -69,21 +93,52 @@ class ScreenTest {
     @Test fun step2_lastProblemLeavesOutFileNames() {
         app.problems.note("had a pretend problem for this test", IllegalStateException("cannot read /sdcard/Download/Secret letter.pdf"))
         start(UnlockedForTests::class.java)
-        find("Nothing to sort yet"); picture("home")
-        find("Settings").click()
+        find("Looks through Downloads")
+        reach("Settings").click()
         find("pretend problem"); picture("settings")
         find("IllegalStateException")
         assertFalse("a file name was shown", device.hasObject(By.textContains("Secret")))
         find("Copy problem")
         device.pressBack()
-        find("Nothing to sort yet")
+        find("Looks through Downloads")
+    }
+
+    @Test fun step3_scanAndLook() {
+        TestFiles.reset()
+        app.root = TestFiles.root
+        TestFiles.make("Letter.txt", "dear all"); TestFiles.make("Letter (1).txt", "dear all", 2)
+        TestFiles.make("Film.mp4.crdownload", "half a film"); TestFiles.make("Notes/ancient.txt", daysOld = 900); TestFiles.make("Holiday plan.pdf")
+        TestFiles.picture("Beach.png", Color.rgb(230, 140, 40)); TestFiles.picture("Beach (1).png", Color.rgb(230, 140, 40))
+        TestFiles.zip("Trip.zip", "map.txt" to "north"); TestFiles.make("Trip/map.txt", "north")
+        repeat(30) { TestFiles.make("Bill ${it + 1}.pdf", "bill number $it", 10L + it) }
+        val before = TestFiles.state()
+
+        start(UnlockedForTests::class.java)
+        find("Start scan").click()
+        find("Scan finished", 60_000); find("Exact copies"); picture("home")
+        find("could probably go")
+        find("Exact copies").click()
+        find("Same as Beach.png"); find("which stays"); SystemClock.sleep(1500); picture("copies")
+        find("Back").click()
+
+        reach("All files").click()
+        find("39 files"); picture("all-files")
+        repeat(3) { drag(down = true) }
+        assertFalse(device.hasObject(By.textContains("39 files")))
+        device.findObject(By.clazz("android.widget.EditText")).text = "plan holi"
+        find("Holiday plan.pdf"); find("1 file,"); picture("search")
+        assertFalse("other files were found too", device.hasObject(By.textContains("Bill 1")))
+        find("Back").click()
+        find("All files")
+        assertEquals("looking must not touch a file", before, TestFiles.state())
+        TestFiles.reset()
     }
 
     /** Needs the PIN 1234, which the script sets first. */
-    @Test fun step3_lockAndScreenshotBlock() {
+    @Test fun step4_lockAndScreenshotBlock() {
         start(MainActivity::class.java)
         unlock()
-        find("Nothing to sort yet", 20_000)
+        find("Looks through Downloads", 20_000)
         val shot = instrumentation.uiAutomation.takeScreenshot()
         if (shot != null) {
             // Everything the app draws must come out black.
@@ -96,9 +151,9 @@ class ScreenTest {
             SystemClock.sleep(away)
             app.startActivity(app.packageManager.getLaunchIntentForPackage(app.packageName)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             SystemClock.sleep(2500)
-            assertFalse("content showed without unlocking after $away ms away", device.hasObject(By.textContains("Nothing to sort yet")))
+            assertFalse("content showed without unlocking after $away ms away", device.hasObject(By.textContains("Looks through Downloads")))
             unlock()
-            find("Nothing to sort yet", 20_000)
+            find("Looks through Downloads", 20_000)
         }
     }
 
