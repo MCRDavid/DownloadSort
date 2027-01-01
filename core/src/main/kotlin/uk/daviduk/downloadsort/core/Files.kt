@@ -2,7 +2,6 @@ package uk.daviduk.downloadsort.core
 
 import java.io.File
 import java.io.IOException
-import java.io.RandomAccessFile
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
@@ -75,11 +74,11 @@ object Look {
     const val ENDS = 64 * 1024
 
     /** The start and end of a file. Two large files that differ here need not be read in full. */
-    fun ends(file: File): String = RandomAccessFile(file, "r").use { f ->
+    fun ends(file: File): String = file.inputStream().use { input ->
         val digest = MessageDigest.getInstance("SHA-256")
-        val piece = ByteArray(minOf(ENDS.toLong(), f.length()).toInt())
-        f.readFully(piece); digest.update(piece)
-        f.seek(f.length() - piece.size); f.readFully(piece); digest.update(piece)
+        digest.update(input.readNBytes(ENDS))
+        input.channel.position(maxOf(0, input.channel.size() - ENDS))
+        digest.update(input.readNBytes(ENDS))
         digest.digest().joinToString("") { "%02x".format(it) }
     }
 
