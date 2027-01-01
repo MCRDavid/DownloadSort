@@ -8,7 +8,6 @@ import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.nio.file.attribute.BasicFileAttributes
 import java.security.MessageDigest
-import java.util.zip.CRC32
 
 /** A file as the folder lists it. */
 class Seen(val path: String, val bytes: Long, val modified: Long)
@@ -81,35 +80,5 @@ object Look {
         f.readFully(piece); digest.update(piece)
         f.seek(f.length() - piece.size); f.readFully(piece); digest.update(piece)
         digest.digest().joinToString("") { "%02x".format(it) }
-    }
-
-    fun crc(file: File, stopped: () -> Boolean = { false }): Long {
-        val crc = CRC32()
-        file.inputStream().use { input ->
-            val piece = ByteArray(256 * 1024)
-            while (true) {
-                if (stopped()) throw Stopped()
-                val n = input.read(piece)
-                if (n < 0) break
-                crc.update(piece, 0, n)
-            }
-        }
-        return crc.value
-    }
-
-    /**
-     * The folder where everything in [zip] already is, or null. [sizeOf] gives the size of a file that
-     * the scan found, and only when every size fits are the files read and compared with the zip's own
-     * checksums. The zip is not unpacked.
-     */
-    fun unpackedIn(zip: File, items: List<ZipItem>, sizeOf: (String) -> Long?, stopped: () -> Boolean = { false }): String? {
-        val wanted = items.filterNot { it.name.startsWith("__MACOSX/") || it.name.endsWith(".DS_Store") }
-        if (wanted.isEmpty() || wanted.sumOf { it.bytes } == 0L) return null
-        val here = zip.parent ?: return null
-        val own = "$here/${zip.name.dropLast(Kind.ending(zip.name).length + 1)}"
-        return listOf(own, here).firstOrNull { base ->
-            wanted.all { sizeOf("$base/${it.name}") == it.bytes } &&
-                try { wanted.all { crc(File("$base/${it.name}"), stopped) == it.crc } } catch (_: IOException) { false }
-        }
     }
 }

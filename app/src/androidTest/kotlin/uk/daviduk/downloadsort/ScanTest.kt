@@ -50,7 +50,7 @@ class ScanTest {
         assertEquals(before.size, result.files); assertEquals(0, result.unreadable)
         assertEquals(setOf("Letter (1).txt"), names(Win.COPY))
         assertEquals(setOf("DownloadSort.apk", "broken.apk"), names(Win.INSTALLER))
-        assertEquals(setOf("Trip.zip"), names(Win.UNPACKED))
+        assertEquals("told by the folder beside it", setOf("Trip.zip"), names(Win.UNPACKED))
         assertEquals(setOf("film.mp4.crdownload"), names(Win.UNFINISHED))
         assertEquals(setOf("nothing.txt"), names(Win.EMPTY))
         assertEquals(setOf("ancient.txt"), names(Win.OLD))
@@ -59,7 +59,7 @@ class ScanTest {
         // A changed file is looked at again, and one that has gone is forgotten.
         TestFiles.make("Letter (1).txt", "dear you", 1); TestFiles.make("Trip/map.txt", "south", 1); File(TestFiles.root, "nothing.txt").delete()
         assertEquals(before.size - 1, scan().files)
-        for (w in listOf(Win.COPY, Win.UNPACKED, Win.EMPTY)) assertTrue(w.name, names(w).isEmpty())
+        for (w in listOf(Win.COPY, Win.EMPTY)) assertTrue(w.name, names(w).isEmpty())
     }
 
     @Test fun tenThousandFiles() {
@@ -75,7 +75,7 @@ class ScanTest {
         // Stopped halfway through reading: what was read is kept.
         var part = 0f
         try { scan({ part > 0.5f }) { p -> if (p.stage.contains("copies")) part = p.part ?: part; }; fail("it was not stopped") } catch (_: Stopped) {}
-        val kept = db.known().count { it.facts.sha != null }
+        val kept = db.known().count { it.sha != null }
         assertTrue("$kept kept", kept in n / 4 until n)
         // The rules that need no reading have already answered.
         assertEquals(n, db.total().first)

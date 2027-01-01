@@ -7,12 +7,21 @@ Newest first. Read this, [docs/PLAN.md](docs/PLAN.md) and [docs/DESIGN.md](docs/
 | Part | State |
 | --- | --- |
 | Plan and model research | Done, except the choice of a small summary model |
-| Foundations | Pull request 1. Builds, unit tests pass. Not yet tried on a phone |
+| Foundations | Pull request 1. All checks pass. Installs on the phone |
 | Updater for both apps | [PhotoSort pull request 10](https://github.com/MCRDavid/PhotoSort/pull/10) |
-| Scan and easy wins | Pull request 3, on top of 1. Not yet tried on a phone |
+| Scan and easy wins | Pull request 3, on top of 1. No longer opens zips, to get past Play Protect. To be tried on the phone |
 | Everything else | Not started |
 
 ## Log
+
+### 1 January 2027, found what Play Protect blocks
+- The build without installer code, `93cadd9`, was blocked too, so that was not the reason, or not the only one.
+- Twelve small test builds (pull requests 4 to 15, never to be merged) were tried on the phone. Looking inside zips is blocked
+  as soon as the app also looks for exact copies or shows small pictures. Any one of the three alone installs. The table is in docs/DESIGN.md.
+- Using Android's own zip reader (pull request 12) did not help.
+- So the app no longer opens zips. It points out a zip with a folder of the same name beside it, as "worth a look" only.
+- The columns for zips stay in the database, unused, so that test builds can still be swapped.
+- Open question for stage 3: Word and Excel files are zips inside. Try that on the phone first.
 
 ### 31 December 2026, Play Protect blocked the first scan build
 - On the phone, Play Protect scanned the pull request 3 build `66772dc` and blocked it: "This app is fake. It tries to take

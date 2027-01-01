@@ -17,9 +17,6 @@ data class Item(val id: Long, val path: String, val bytes: Long, val modified: L
 
 class WinCount(val win: Win, val files: Int, val bytes: Long)
 
-/** What is kept about a file between scans. [looked] is false until a zip's list of contents has been read. */
-class Known(val facts: Facts, val looked: Boolean, val zipSeal: String?)
-
 /**
  * Everything DownloadSort remembers. Kept in the app's own storage and never backed up.
  *
@@ -34,6 +31,8 @@ class Db(context: Context, name: String? = "downloadsort.db") : SQLiteOpenHelper
     }
 
     override fun onCreate(db: SQLiteDatabase) {
+        // The last three columns of "file" are not used. Test builds already on the phone have them, and a
+        // table must not differ between two apps with the same version number.
         listOf(
             """CREATE TABLE file(
                 id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE, bytes INTEGER NOT NULL, modified INTEGER NOT NULL,
@@ -58,9 +57,7 @@ class Db(context: Context, name: String? = "downloadsort.db") : SQLiteOpenHelper
     private fun <T> rows(sql: String, vararg args: String, read: (Cursor) -> T): List<T> =
         readableDatabase.rawQuery(sql, args).use { c -> buildList(c.count) { while (c.moveToNext()) add(read(c)) } }
 
-    fun known(): List<Known> = rows("SELECT id, path, bytes, modified, sha, looked, unpacked_in, zip_seal FROM file") { c ->
-        Known(Facts(c.getLong(0), c.getString(1), c.getLong(2), c.getLong(3), c.getString(4), c.getString(6)), c.getInt(5) != 0, c.getString(7))
-    }
+    fun known(): List<Facts> = rows("SELECT id, path, bytes, modified, sha FROM file") { c -> Facts(c.getLong(0), c.getString(1), c.getLong(2), c.getLong(3), c.getString(4)) }
 
     /** Makes the list match the folder: [fresh] files are new or have changed, and [gone] ones are no longer there. */
     fun update(fresh: List<Seen>, gone: List<Long>) {
@@ -69,7 +66,7 @@ class Db(context: Context, name: String? = "downloadsort.db") : SQLiteOpenHelper
             save { db ->
                 for (f in files) db.execSQL(
                     """INSERT INTO file(path, bytes, modified) VALUES(?,?,?) ON CONFLICT(path) DO UPDATE SET bytes=excluded.bytes, modified=excluded.modified,
-                        sha=NULL, looked=0, unpacked_in=NULL, zip_seal=NULL""",
+                        sha=NULL""",
                     arrayOf<Any>(f.path, f.bytes, f.modified),
                 )
             }
@@ -77,9 +74,6 @@ class Db(context: Context, name: String? = "downloadsort.db") : SQLiteOpenHelper
     }
 
     fun setSha(shas: Map<Long, String>) = save { db -> shas.forEach { (id, sha) -> db.execSQL("UPDATE file SET sha=? WHERE id=?", arrayOf<Any>(sha, id)) } }
-
-    fun setZip(id: Long, unpackedIn: String?, seal: String?) =
-        writableDatabase.execSQL("UPDATE file SET looked=1, unpacked_in=?, zip_seal=? WHERE id=?", arrayOf<Any?>(unpackedIn, seal, id))
 
     fun setWins(found: List<Found>) = save { db ->
         db.execSQL("DELETE FROM win")

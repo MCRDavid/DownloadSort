@@ -2,11 +2,8 @@ package uk.daviduk.downloadsort.core
 
 import java.io.File
 import java.io.IOException
-import java.io.RandomAccessFile
 import java.nio.file.Files
 import java.time.ZoneId
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
 import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -24,8 +21,8 @@ class EasyWinsTest {
     private val now = 1_800_000_000_000L
     private val root = "/d"
     private var ids = 0L
-    private fun f(path: String, bytes: Long = 5, age: Long = 30, sha: String? = null, unpacked: String? = null) =
-        Facts(++ids, "$root/$path", bytes, now - age * day, sha, unpacked)
+    private fun f(path: String, bytes: Long = 5, age: Long = 30, sha: String? = null) =
+        Facts(++ids, "$root/$path", bytes, now - age * day, sha)
 
     private fun wins(vararg files: Facts): Map<String, List<Win>> {
         val names = files.associate { it.id to it.path.removePrefix("$root/") }
@@ -76,18 +73,14 @@ class EasyWinsTest {
         val found = wins(
             f("a.crdownload", 500), f("new.part", 500, age = 0), f("empty.txt", 0), f("fresh.txt", 0, age = 0), f("half.part", 0),
             f("big.mp4", 100_000_000), f("nearly.mp4", 99_999_999), f("old.pdf", age = 731), f("Receipts/old.pdf", age = 731), f("future.pdf", age = -400),
-            f("z.zip", unpacked = "/d/z"),
         )
         assertEquals(mapOf("a.crdownload" to listOf(Win.UNFINISHED), "empty.txt" to listOf(Win.EMPTY), "half.part" to listOf(Win.UNFINISHED),
-            "big.mp4" to listOf(Win.LARGE), "old.pdf" to listOf(Win.OLD), "z.zip" to listOf(Win.UNPACKED)), found)
+            "big.mp4" to listOf(Win.LARGE), "old.pdf" to listOf(Win.OLD)), found)
     }
 
     // Real files, all made up.
 
     private fun make(path: String, text: String = path) = File(temp.root, path).apply { parentFile!!.mkdirs(); writeText(text) }
-    private fun zip(path: String, vararg items: Pair<String, String>) = File(temp.root, path).also { file ->
-        ZipOutputStream(file.outputStream()).use { z -> for ((n, t) in items) { z.putNextEntry(ZipEntry(n)); if (!n.endsWith("/")) z.write(t.toByteArray()); z.closeEntry() } }
-    }
 
     @Test fun listsFilesAndLeavesHiddenOnesAlone() {
         make("a.txt"); make("Sub/Deep/b.txt"); make(".hidden"); make(".bin/c.txt"); make(".pending-17-d.pdf"); File(temp.root, "none").mkdir()
@@ -105,11 +98,6 @@ class EasyWinsTest {
         Look.ends(make("tiny", "z")); assertThrows(Stopped::class.java) { Look.sha(a, { true }) }
     }
 
-    private fun where(z: File): String? {
-        val sizes = Look.list(temp.root).associate { it.path to it.bytes }
-        return Look.unpackedIn(z, ZipList.read(z), sizes::get)?.removePrefix(temp.root.path)
-    }
-
     @Test fun noticesAFileThatChangedMeanwhile() {
         val file = make("a", "abc")
         // Not on a whole second: two clocks that round differently would call this file changed.
@@ -121,34 +109,13 @@ class EasyWinsTest {
         file.delete(); assertFalse(Look.unchanged(seen.path, seen.bytes, seen.modified))
     }
 
-    @Test fun findsUnpackedZips() {
-        val z = zip("Trip.zip", "map.txt" to "north", "days/" to "", "days/one.txt" to "walk", "__MACOSX/._map.txt" to "junk")
-        assertNull(where(z))
-        make("Trip/map.txt", "north"); assertNull("only half of it is there", where(z))
-        val one = make("Trip/days/one.txt", "wade"); assertNull("same size, other contents", where(z))
-        one.writeText("walk"); assertEquals("/Trip", where(z))
-        val loose = zip("Loose.zip", "note.txt" to "hello"); make("note.txt", "hello"); assertEquals("", where(loose))
-        assertNull(where(zip("nothing.zip", "empty.txt" to "").also { make("empty.txt", "") }))
-    }
-
-    @Test fun badZipsAreRefused() {
-        for (n in listOf("../../evil", "/etc/x", "a/../../b", "..\\up", "C:/x")) {
-            assertThrows(n, IOException::class.java) { ZipList.read(zip("bad.zip", n to "x")) }
-        }
-        assertThrows(IOException::class.java) { ZipList.read(make("not.zip", "this is no zip")) }
-        assertThrows(IOException::class.java) { ZipList.read(make("none.zip", "")) }
-        val good = zip("good.zip", *Array(20) { "f$it" to "text $it" }).readBytes()
-        // However it is cut or changed, it gives an answer or a plain error, and never hangs or runs out of memory.
-        val random = Random(7); val file = File(temp.root, "broken.zip")
-        repeat(3000) {
-            val b = if (it % 3 == 0) good.copyOf(random.nextInt(good.size)) else good.copyOf()
-            if (b.isNotEmpty()) repeat(random.nextInt(1, 6)) { b[maxOf(0, b.size - 1 - random.nextInt(minOf(b.size, 1400)))] = random.nextInt().toByte() }
-            file.writeBytes(b)
-            try { ZipList.read(file) } catch (_: IOException) {}
-        }
-        // One that claims a list of nearly 4 GB.
-        RandomAccessFile(File(temp.root, "claims.zip").apply { writeBytes(good) }, "rw").use { it.seek(it.length() - 10); it.write(byteArrayOf(-2, -1, -1, -1)) }
-        assertThrows(IOException::class.java) { ZipList.read(File(temp.root, "claims.zip")) }
+    @Test fun zipsAreToldByTheFolderBesideThem() {
+        val found = wins(
+            f("Trip.zip"), f("Trip/days/one.txt"), f("Work/Plans.ZIP"), f("Work/Plans/a.pdf"),
+            f("Closed.zip"), f("Work/Trip.zip"), f("Tripod.zip"), f("Trip.pdf"), f("d.zip"),
+        )
+        assertEquals(mapOf("Trip.zip" to listOf(Win.UNPACKED), "Work/Plans.ZIP" to listOf(Win.UNPACKED)), found)
+        assertFalse("nobody has looked inside", Win.UNPACKED.suggestsDelete)
     }
 
     @Test fun tenThousandFilesAreQuick() {

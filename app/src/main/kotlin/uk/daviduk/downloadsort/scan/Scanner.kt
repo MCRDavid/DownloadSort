@@ -4,13 +4,10 @@ import java.io.File
 import java.io.IOException
 import java.time.ZoneId
 import uk.daviduk.downloadsort.core.EasyWins
-import uk.daviduk.downloadsort.core.Kind
 import uk.daviduk.downloadsort.core.Look
 import uk.daviduk.downloadsort.core.Pace
 import uk.daviduk.downloadsort.core.Sizes
 import uk.daviduk.downloadsort.core.Stopped
-import uk.daviduk.downloadsort.core.ZipItem
-import uk.daviduk.downloadsort.core.ZipList
 import uk.daviduk.downloadsort.data.Db
 
 /** How far a scan is. Holds no file names, because it is also shown in the notification. */
@@ -53,18 +50,18 @@ class Scanner(private val db: Db, private val root: File) {
 
         show(last)
         val seen = Look.list(root, { unreadable++ }, { show(ScanProgress("Listing your files", summary = "%,d so far".format(it))) }, stopped)
-        val before = db.known().associateBy { it.facts.path }
+        val before = db.known().associateBy { it.path }
         val there = seen.mapTo(HashSet(seen.size * 2)) { it.path }
         db.update(
-            fresh = seen.filter { s -> before[s.path]?.facts.let { it == null || it.bytes != s.bytes || it.modified != s.modified } },
-            gone = before.values.filter { it.facts.path !in there }.map { it.facts.id },
+            fresh = seen.filter { s -> before[s.path].let { it == null || it.bytes != s.bytes || it.modified != s.modified } },
+            gone = before.values.filter { it.path !in there }.map { it.id },
         )
         // The rules that need no reading give their answers straight away.
         saveWins(now)
         ready()
 
         // Exact copies. Only files of the same size can be the same, so most are never read.
-        val alike = db.known().map { it.facts }.filter { it.bytes > 0 }.groupBy { it.bytes }.values.filter { it.size > 1 }.sortedByDescending { it[0].bytes }
+        val alike = db.known().filter { it.bytes > 0 }.groupBy { it.bytes }.values.filter { it.size > 1 }.sortedByDescending { it[0].bytes }
         val todo = alike.filter { group -> group.any { it.sha == null } }
         // Every file is counted, plus its size, so many small ones move the bar as well as one large one.
         val work = todo.sumOf { g -> g.count { it.sha == null } * (COST + g[0].bytes) }.toFloat()
@@ -101,22 +98,6 @@ class Scanner(private val db: Db, private val root: File) {
             }
         } finally { saveShas() }
 
-        val files = db.known()
-        val sizes = files.associate { it.facts.path to it.facts.bytes }
-        val changed = files.associate { it.facts.path to it.facts.modified }
-        val inside = files.filter { k -> Kind.ending(k.facts.name) == "zip" }
-        pace.start()
-        inside.forEachIndexed { n, k ->
-            check()
-            val file = File(k.facts.path)
-            val items = try { ZipList.read(file) } catch (_: IOException) { null }
-            // Checking the contents means reading them, so an answer is kept until one of the files beside the zip changes.
-            val seal = items?.let { seal(file, it, sizes, changed) }
-            if (k.facts.bytes >= BIG) show(last.copy(note = "Comparing a large zip, ${Sizes.words(k.facts.bytes)}, with the files beside it."))
-            if (!k.looked || seal != k.zipSeal) db.setZip(k.facts.id, items?.let { Look.unpackedIn(file, it, sizes::get, stopped) }, seal)
-            show(ScanProgress("Looking at zips", (n + 1f) / inside.size, "%,d of %,d".format(n + 1, inside.size), pace.left(n + 1f, inside.size.toFloat())))
-        }
-
         check()
         show(ScanProgress("Putting the easy wins together"))
         saveWins(now)
@@ -124,14 +105,7 @@ class Scanner(private val db: Db, private val root: File) {
     }
 
     private fun saveWins(now: Long) =
-        db.setWins(EasyWins.find(db.known().map { it.facts }, root.path, now, ZoneId.systemDefault()))
-
-    /** Changes when any file that could have come from this zip does. Null when none is there. */
-    private fun seal(zip: File, items: List<ZipItem>, sizes: Map<String, Long>, changed: Map<String, Long>): String? {
-        val bases = listOf(zip.path.substringBeforeLast('.'), zip.parent)
-        val near = bases.flatMap { b -> items.map { "$b/${it.name}" } }.filter { it in sizes }
-        return if (near.isEmpty()) null else near.fold(1125899906842597L) { h, p -> h * 31 + (p.hashCode().toLong() xor (sizes.getValue(p) * 1_000_003) xor changed.getValue(p)) }.toString()
-    }
+        db.setWins(EasyWins.find(db.known(), root.path, now, ZoneId.systemDefault()))
 
     private companion object {
         const val COST = 200_000L
